@@ -1462,28 +1462,26 @@ function playCollide(peerNum, word){
     var use = [], i;
 
     if (ww < 720) {
-      // 手机：两行错落贴纸条（15 个，按色族分散挑选，大小分三档）
-      var picks = [1, 7, 6, 8, 18, 15, 22, 2,    // 第一行 8 个
-                   4, 10, 12, 19, 21, 25, 9];        // 第二行 7 个
-      var tiers = [1.10, 0.88, 1.00, 0.82, 1.05, 0.90, 0.78, 1.00,
-                   0.86, 1.06, 0.92, 0.80, 1.02, 0.88, 0.96];
-      var base = Math.max(20, Math.min(44, fw / 9.2));
-      var gapM = Math.max(3, Math.round(base * 0.16));
+      // 手机：两行铺满整宽（18 个，大小分档，左右到边）
+      var picks = [0, 7, 3, 11, 18, 6, 15, 22, 13,      // 第一行 9 个
+                   4, 10, 1, 19, 21, 8, 25, 2, 26];      // 第二行 9 个
+      var tiers = [1.15, 0.86, 0.98, 0.80, 1.08, 0.90, 1.00, 0.84, 1.12,
+                   0.88, 1.06, 0.94, 0.82, 1.10, 0.86, 0.98, 0.90, 1.04];
+      var base = Math.max(22, Math.min(46, fw / 9.6));
       var rowHm = fh / 2;
       var idx2 = 0;
       for (var row = 0; row < 2; row++) {
-        var cnt = row === 0 ? 8 : 7;
+        var cnt = 9;
         var sizes = [];
         for (var c3 = 0; c3 < cnt; c3++) sizes.push(Math.round(base * tiers[idx2 + c3]));
-        var totalW = sizes.reduce(function (a3, b3) { return a3 + b3; }, 0) + gapM * (cnt - 1);
-        var sx3 = Math.round((fw - totalW) / 2) + pad;
-        var maxH = Math.max.apply(null, sizes);
+        var sumW = sizes.reduce(function (a3, b3) { return a3 + b3; }, 0);
+        var gapM = Math.max(2, Math.min(14, (fw - sumW) / (cnt - 1)));
+        var sx3 = pad;
         for (var c4 = 0; c4 < cnt; c4++) {
           var sz3 = sizes[c4];
-          var jx3 = ((idx2 + c4) * 7 % 5) - 2;
           var jy3 = ((idx2 + c4) * 5 % 5) - 2;
           use.push({
-            x: sx3 + jx3,
+            x: Math.round(sx3),
             y: Math.round(pad + row * rowHm + (rowHm - sz3) / 2 + jy3),
             sz: sz3,
             rot: ((idx2 + c4) % 3 - 1) * 5,
