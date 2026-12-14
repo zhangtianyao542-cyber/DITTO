@@ -293,6 +293,34 @@ footer .rules::before{content:"";display:inline-block;width:8px;height:8px;borde
   background:var(--red);margin-right:8px;vertical-align:1px}
 </style>
 
+<style id="mobile-home">
+@media(max-width:719px){
+  /* Scale the poster and controls from the same 390px artboard. */
+  #s-home{width:87.6923vw;margin-inline:calc(50% - 43.84615vw)}
+  #s-home .kicker{font-size:2.5641vw;padding-bottom:2.05vw;gap:1vw}
+  #s-home .hero{position:relative;gap:0}
+  #s-home #doodles{height:60.77vw;min-height:0;margin:0;overflow:visible}
+  #s-home h1{position:absolute;left:0;margin:0;top:38.2vw;font-size:9.744vw;line-height:1.02;white-space:nowrap}
+  #s-home .lede{font-size:3.84615vw;max-width:none;margin:0}
+  #s-home #tag-field{min-height:13.846vw;border-radius:6.67vw;padding:2vw 3.59vw}
+  #s-home #word{font-size:max(16px,3.59vw)}
+  #s-home #chips{gap:2.051vw;margin-top:3.59vw}
+  #s-home .chip{justify-content:center;font-size:3.077vw;min-height:9.231vw;padding:0 2.9vw}
+  #s-home .chip-ico{width:5.128vw;height:5.128vw;margin-right:2.05vw}
+  :lang(zh)#s-home .chip{width:20.513vw}
+  :lang(zh)#s-home .chip[data-fam="chess"]{width:26.667vw}
+  #s-home .row{display:grid;grid-template-columns:39vw 42.56vw;gap:2.564vw;margin-top:4.103vw}
+  #s-home .btn{padding:0 1vw;min-height:max(44px,12.31vw);font-size:3.59vw}
+  #s-home #hint{font-size:2.82vw;margin:3.59vw 0 0!important}
+  #s-home footer{margin-top:9.23vw;padding-top:3.077vw;font-size:2.564vw;gap:1vw}
+  #s-home .rules::before{width:2.05vw;height:2.05vw;margin-right:2.05vw}
+  :lang(zh)#s-home h1{-webkit-text-stroke:.043em}
+  :lang(en)#s-home h1{font-size:8.45vw;top:40vw}
+  :lang(en)#s-home .row{grid-template-columns:1fr 1.25fr}
+  :lang(en)#s-home .btn{font-size:3.2vw}
+  :lang(en)#s-home footer{letter-spacing:.05em}
+}
+</style>
 </head>
 <body>
 <div class="wrap">
@@ -310,7 +338,7 @@ footer .rules::before{content:"";display:inline-block;width:8px;height:8px;borde
       <p class="lede">这所学校里，已经有人和你喜欢一样的东西。最多放三个词上去。</p>
       <div class="tag-field" id="tag-field">
         <div id="picked" style="display:contents"></div>
-        <input id="word" placeholder="输入兴趣词" maxlength="12" autocomplete="off">
+        <input id="word" aria-label="输入兴趣词" placeholder="输入兴趣词" maxlength="12" autocomplete="off">
       </div>
       <div class="chips" id="chips"></div>
       <div class="row">
@@ -610,6 +638,7 @@ function renderChips(){
   SUGGEST.forEach(w => {
     const b = document.createElement("button");
     b.type = "button"; b.className = "chip" + (picked.includes(w) ? " on" : "");
+    b.setAttribute("aria-pressed", String(picked.includes(w)));
     b.textContent = w;
     b.onclick = () => { picked.includes(w) ? picked = picked.filter(x => x !== w) : (picked.length >= 3 ? null : picked.push(w)); renderPicked(); renderChips(); syncHint(); };
     box.appendChild(b);
@@ -1462,101 +1491,32 @@ function playCollide(peerNum, word){
     var use = [], i;
 
     if (ww < 720) {
-      // ── 手机：21 枚散落，底部 4 枚钉定，最后全局松弛到「圆间隙 ≥3px」
-      var picks = [0, 7, 3, 11, 18, 6, 15, 22, 13, 4, 10, 1, 19, 21, 8, 25, 2, 26, 12, 24, 5];
-      var tiers = [1.50, 0.98, 1.14, 0.88, 1.32, 1.02, 1.22, 0.92, 1.42,
-                   0.84, 1.18, 0.94, 1.28, 0.90, 1.08, 0.86, 1.36, 1.04,
-                   0.92, 1.10, 0.96];
-      var baseM = fw / 13.5;
-      var seedM = (typeof SEED !== 'undefined') ? SEED : 2026;
-      var rnd = mulberry32(seedM + 977 + Math.round(fw));
-      var items = [];
-      for (var q = 0; q < picks.length; q++) {
-        var szM = Math.round(Math.max(17, Math.min(fw * 0.135, baseM * tiers[q])));
-        items.push({
-          x: pad * 0.5 + rnd() * (fw - szM - pad),
-          y: pad * 0.4 + rnd() * (fh - szM - pad * 0.8),
-          sz: szM,
-          rot: rnd() * 14 - 7,
-          idx: picks[q]
-        });
-      }
-      // 底部 4 枚钉在右半区（互不压）
-      var brXs = [0.40, 0.585, 0.77, 0.955];
-      for (var t = 0; t < 4 && t < items.length; t++) {
-        var it3 = items[items.length - 1 - t];
-        var cap = Math.round(fw * 0.105);
-        if (it3.sz > cap) it3.sz = cap;
-        it3.y = fh - it3.sz - 2;
-        it3.x = fw * brXs[t] - it3.sz / 2;
-      }
-      // 归一化铺满
-      (function (arr) {
-        var mnX = 1e9, mxX = -1e9, mnY = 1e9, mxY = -1e9;
-        for (var z = 0; z < arr.length; z++) {
-          mnX = Math.min(mnX, arr[z].x); mxX = Math.max(mxX, arr[z].x + arr[z].sz);
-          mnY = Math.min(mnY, arr[z].y); mxY = Math.max(mxY, arr[z].y + arr[z].sz);
-        }
-        var sx = (mxX - mnX) > 1 ? (fw - mnX * 2) / (mxX - mnX) : 1;
-        var sy = (mxY - mnY) > 1 ? (fh - mnY * 2) / (mxY - mnY) : 1;
-        sx = Math.min(sx, 1.30); sy = Math.min(sy, 1.30);
-        for (var z2 = 0; z2 < arr.length; z2++) {
-          arr[z2].x = mnX + (arr[z2].x - mnX) * sx;
-          arr[z2].y = mnY + (arr[z2].y - mnY) * sy;
-        }
-      })(items);
-      // 把底部 4 枚重新钉回去（归一化会挪位）
-      for (var t2 = 0; t2 < 4 && t2 < items.length; t2++) {
-        var it4 = items[items.length - 1 - t2];
-        it4.y = fh - it4.sz - 2;
-        it4.x = fw * brXs[t2] - it4.sz / 2;
-      }
-      // 全局松弛：任意两枚圆间隙 < 3 就沿连心线推开
-      for (var it = 0; it < 240; it++) {
-        var moved = 0;
-        for (var a = 0; a < items.length; a++) {
-          for (var b = a + 1; b < items.length; b++) {
-            var A = items[a], B = items[b];
-            var ra = A.sz / 2, rb = B.sz / 2;
-            var dx = (B.x + rb) - (A.x + ra), dy = (B.y + rb) - (A.y + ra);
-            var d = Math.hypot(dx, dy) || 0.01;
-            var gap = d - ra - rb;
-            if (gap < 3) {
-              var push = Math.min(6, (3 - gap) / 2 + 0.3);
-              var ux = dx / d, uy = dy / d;
-              A.x -= ux * push; A.y -= uy * push;
-              B.x += ux * push; B.y += uy * push;
-              moved++;
-            }
-          }
-        }
-        for (var c5 = 0; c5 < items.length; c5++) {
-          items[c5].x = Math.max(pad * 0.2, Math.min(fw - items[c5].sz - pad * 0.2, items[c5].x));
-          items[c5].y = Math.max(pad * 0.2, Math.min(fh - items[c5].sz - pad * 0.2, items[c5].y));
-        }
-        if (!moved) break;
-      }
-      // 仍有负间隙：缩小较小那枚，最多 12 轮
-      for (var shrink = 0; shrink < 12; shrink++) {
-        var bad = 0;
-        for (var a2 = 0; a2 < items.length; a2++) {
-          for (var b2 = a2 + 1; b2 < items.length; b2++) {
-            var A2 = items[a2], B2 = items[b2];
-            var ra2 = A2.sz / 2, rb2 = B2.sz / 2;
-            var dx2 = (B2.x + rb2) - (A2.x + ra2), dy2 = (B2.y + rb2) - (A2.y + ra2);
-            var d2 = Math.hypot(dx2, dy2) || 0.01;
-            if (d2 - ra2 - rb2 < 1) {
-              bad++;
-              var small = (A2.sz <= B2.sz) ? A2 : B2;
-              small.sz = Math.max(14, Math.round(small.sz * 0.92));
-            }
-          }
-        }
-        if (!bad) break;
-      }
-      for (var c6 = 0; c6 < items.length; c6++) {
-        use.push({ x: Math.round(items[c6].x), y: Math.round(items[c6].y), sz: items[c6].sz, rot: items[c6].rot, idx: items[c6].idx });
-      }
+      // Icon centres, square sizes and angles on the 342 x 237 mobile poster.
+      var poster = [
+        ["baking",18,26,42,27], ["like",67,41,46,-18],
+        ["basketball",110,26,30,0], ["coffee",146,37,48,0],
+        ["sticker",178,20,24,0], ["card",188,53,29,15],
+        ["photo",250,25,46,-21], ["scan-qr",321,27,41,0],
+        ["film",38,74,51,0], ["music",96,91,56,18],
+        ["confirm",154,85.5,56,0], ["word-wall",240.5,86.5,68,0],
+        ["tag",297,63.5,39,0], ["pet",317,97,44,8],
+        ["poetry",10,129,23,-18], ["chess",51,115.5,27,0],
+        ["pixel-heart",118.5,147.5,61,0], ["plants",171,133,39,0],
+        ["anonymous",207,157,42,27], ["link",259.5,137.5,43,9],
+        ["gaming",306,127.5,34,0], ["timed",296,157,28.5,0],
+        ["boba",263,178,42,0], ["ramen",304.5,200.5,58,0],
+        ["chat",160,202,41,28], ["read",209,207,39,0],
+        ["write",240,210,30,45]
+      ];
+      poster.forEach(function (item) {
+        var el = img(item[0], "u-ico");
+        el.style.width = item[3] / 342 * 100 + "%";
+        el.style.left = item[1] / 342 * 100 + "%";
+        el.style.top = item[2] / 237 * 100 + "%";
+        el.style.transform = "translate(-50%,-50%) rotate(" + item[4] + "deg)";
+        field.appendChild(el);
+      });
+      return;
     } else if (fw / fh > 2.2) {
       // 宽扁横条（单栏 hero）：分 2–3 行铺满，不做 contain 缩放
       var rows = fh > 190 ? 3 : 2;
@@ -1624,7 +1584,7 @@ function playCollide(peerNum, word){
     window.addEventListener("resize", function () {
       clearTimeout(__rz);
       __rz = setTimeout(function () {
-        decorateChips(); decorateTokens(); layoutCloud(true); paintRows ? paintRows() : null;
+        decorateChips(); decorateTokens(); layoutCloud(true); if (typeof paintRows === "function") paintRows();
       }, 240);
     });
   });
