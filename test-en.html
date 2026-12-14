@@ -1462,34 +1462,100 @@ function playCollide(peerNum, word){
     var use = [], i;
 
     if (ww < 720) {
-      // 手机：两行铺满整宽（18 个，大小分档，左右到边）
-      var picks = [0, 7, 3, 11, 18, 6, 15, 22, 13,      // 第一行 9 个
-                   4, 10, 1, 19, 21, 8, 25, 2, 26];      // 第二行 9 个
-      var tiers = [1.15, 0.86, 0.98, 0.80, 1.08, 0.90, 1.00, 0.84, 1.12,
-                   0.88, 1.06, 0.94, 0.82, 1.10, 0.86, 0.98, 0.90, 1.04];
-      var base = Math.max(22, Math.min(46, fw / 9.6));
-      var rowHm = fh / 2;
-      var idx2 = 0;
-      for (var row = 0; row < 2; row++) {
-        var cnt = 9;
-        var sizes = [];
-        for (var c3 = 0; c3 < cnt; c3++) sizes.push(Math.round(base * tiers[idx2 + c3]));
-        var sumW = sizes.reduce(function (a3, b3) { return a3 + b3; }, 0);
-        var gapM = Math.max(2, Math.min(14, (fw - sumW) / (cnt - 1)));
-        var sx3 = pad;
-        for (var c4 = 0; c4 < cnt; c4++) {
-          var sz3 = sizes[c4];
-          var jy3 = ((idx2 + c4) * 5 % 5) - 2;
-          use.push({
-            x: Math.round(sx3),
-            y: Math.round(pad + row * rowHm + (rowHm - sz3) / 2 + jy3),
-            sz: sz3,
-            rot: ((idx2 + c4) % 3 - 1) * 5,
-            idx: picks[idx2 + c4]
-          });
-          sx3 += sz3 + gapM;
+      // ── 手机：21 枚散落，底部 4 枚钉定，最后全局松弛到「圆间隙 ≥3px」
+      var picks = [0, 7, 3, 11, 18, 6, 15, 22, 13, 4, 10, 1, 19, 21, 8, 25, 2, 26, 12, 24, 5];
+      var tiers = [1.50, 0.98, 1.14, 0.88, 1.32, 1.02, 1.22, 0.92, 1.42,
+                   0.84, 1.18, 0.94, 1.28, 0.90, 1.08, 0.86, 1.36, 1.04,
+                   0.92, 1.10, 0.96];
+      var baseM = fw / 13.5;
+      var seedM = (typeof SEED !== 'undefined') ? SEED : 2026;
+      var rnd = mulberry32(seedM + 977 + Math.round(fw));
+      var items = [];
+      for (var q = 0; q < picks.length; q++) {
+        var szM = Math.round(Math.max(17, Math.min(fw * 0.135, baseM * tiers[q])));
+        items.push({
+          x: pad * 0.5 + rnd() * (fw - szM - pad),
+          y: pad * 0.4 + rnd() * (fh - szM - pad * 0.8),
+          sz: szM,
+          rot: rnd() * 14 - 7,
+          idx: picks[q]
+        });
+      }
+      // 底部 4 枚钉在右半区（互不压）
+      var brXs = [0.40, 0.585, 0.77, 0.955];
+      for (var t = 0; t < 4 && t < items.length; t++) {
+        var it3 = items[items.length - 1 - t];
+        var cap = Math.round(fw * 0.105);
+        if (it3.sz > cap) it3.sz = cap;
+        it3.y = fh - it3.sz - 2;
+        it3.x = fw * brXs[t] - it3.sz / 2;
+      }
+      // 归一化铺满
+      (function (arr) {
+        var mnX = 1e9, mxX = -1e9, mnY = 1e9, mxY = -1e9;
+        for (var z = 0; z < arr.length; z++) {
+          mnX = Math.min(mnX, arr[z].x); mxX = Math.max(mxX, arr[z].x + arr[z].sz);
+          mnY = Math.min(mnY, arr[z].y); mxY = Math.max(mxY, arr[z].y + arr[z].sz);
         }
-        idx2 += cnt;
+        var sx = (mxX - mnX) > 1 ? (fw - mnX * 2) / (mxX - mnX) : 1;
+        var sy = (mxY - mnY) > 1 ? (fh - mnY * 2) / (mxY - mnY) : 1;
+        sx = Math.min(sx, 1.30); sy = Math.min(sy, 1.30);
+        for (var z2 = 0; z2 < arr.length; z2++) {
+          arr[z2].x = mnX + (arr[z2].x - mnX) * sx;
+          arr[z2].y = mnY + (arr[z2].y - mnY) * sy;
+        }
+      })(items);
+      // 把底部 4 枚重新钉回去（归一化会挪位）
+      for (var t2 = 0; t2 < 4 && t2 < items.length; t2++) {
+        var it4 = items[items.length - 1 - t2];
+        it4.y = fh - it4.sz - 2;
+        it4.x = fw * brXs[t2] - it4.sz / 2;
+      }
+      // 全局松弛：任意两枚圆间隙 < 3 就沿连心线推开
+      for (var it = 0; it < 240; it++) {
+        var moved = 0;
+        for (var a = 0; a < items.length; a++) {
+          for (var b = a + 1; b < items.length; b++) {
+            var A = items[a], B = items[b];
+            var ra = A.sz / 2, rb = B.sz / 2;
+            var dx = (B.x + rb) - (A.x + ra), dy = (B.y + rb) - (A.y + ra);
+            var d = Math.hypot(dx, dy) || 0.01;
+            var gap = d - ra - rb;
+            if (gap < 3) {
+              var push = Math.min(6, (3 - gap) / 2 + 0.3);
+              var ux = dx / d, uy = dy / d;
+              A.x -= ux * push; A.y -= uy * push;
+              B.x += ux * push; B.y += uy * push;
+              moved++;
+            }
+          }
+        }
+        for (var c5 = 0; c5 < items.length; c5++) {
+          items[c5].x = Math.max(pad * 0.2, Math.min(fw - items[c5].sz - pad * 0.2, items[c5].x));
+          items[c5].y = Math.max(pad * 0.2, Math.min(fh - items[c5].sz - pad * 0.2, items[c5].y));
+        }
+        if (!moved) break;
+      }
+      // 仍有负间隙：缩小较小那枚，最多 12 轮
+      for (var shrink = 0; shrink < 12; shrink++) {
+        var bad = 0;
+        for (var a2 = 0; a2 < items.length; a2++) {
+          for (var b2 = a2 + 1; b2 < items.length; b2++) {
+            var A2 = items[a2], B2 = items[b2];
+            var ra2 = A2.sz / 2, rb2 = B2.sz / 2;
+            var dx2 = (B2.x + rb2) - (A2.x + ra2), dy2 = (B2.y + rb2) - (A2.y + ra2);
+            var d2 = Math.hypot(dx2, dy2) || 0.01;
+            if (d2 - ra2 - rb2 < 1) {
+              bad++;
+              var small = (A2.sz <= B2.sz) ? A2 : B2;
+              small.sz = Math.max(14, Math.round(small.sz * 0.92));
+            }
+          }
+        }
+        if (!bad) break;
+      }
+      for (var c6 = 0; c6 < items.length; c6++) {
+        use.push({ x: Math.round(items[c6].x), y: Math.round(items[c6].y), sz: items[c6].sz, rot: items[c6].rot, idx: items[c6].idx });
       }
     } else if (fw / fh > 2.2) {
       // 宽扁横条（单栏 hero）：分 2–3 行铺满，不做 contain 缩放
